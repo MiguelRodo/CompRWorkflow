@@ -53,23 +53,28 @@ restore_renv() {
   Rscript -e '
     if (!requireNamespace("renv", quietly=TRUE))
       install.packages("renv", repos="https://cloud.r-project.org")
-  '
+  ' || return 1
   cd "$tgt" || exit 1
 
   echo "⚙️ Upgrade renv…"
-  Rscript -e 'renv::upgrade()'
+  Rscript -e 'renv::upgrade()' || return 1
 
-  echo "⚙️  Checking for gitcreds…"
+  echo "🔄  Restoring and updating project via renvvv…"
   Rscript -e '
-    if (!requireNamespace("gitcreds", quietly=TRUE))
-      renv::install("gitcreds")
-  '
-
-  echo "🔗  Installing UtilsProjrMR…"
-  Rscript -e 'renv::install("MiguelRodo/UtilsProjrMR")'
-
-  echo "🔄  Updating & restoring project via UtilsProjrMR…"
-  Rscript -e 'UtilsProjrMR::projr_renv_restore_and_update()'
+    if (!requireNamespace("gitcreds", quietly = TRUE))
+      renv::install("gitcreds", prompt = FALSE)
+    renv::install("renvvv", prompt = FALSE, repos = c(
+      MiguelRodo = "https://miguelrodo.r-universe.dev",
+      getOption("repos")
+    ))
+    # renv was upgraded separately above.
+    result <- renvvv::renvvv_restore_and_update(skip = "renv", details = TRUE)
+    for (phase in c("restore", "update")) {
+      status <- result$phases[[phase]]$status
+      if (!identical(status, "complete"))
+        stop("renvvv ", phase, " did not complete (", status, ")")
+    }
+  ' || return 1
 
   echo "✅ [$rel] Done."
   # back to where we started
@@ -94,6 +99,7 @@ restore_pak_desc() {
 }
 
 # 6. Loop over each folder and try restoring
+failed=0
 for rel in "${FOLDERS[@]}"; do
   TARGET="$INVOKE_DIR/$rel"
 
@@ -103,14 +109,22 @@ for rel in "${FOLDERS[@]}"; do
   fi
 
   if [ -f "$TARGET/renv.lock" ]; then
-    restore_renv "$rel" \
-      || echo "⚠️ [$rel] renv restore failed – moving on"
+    if ! restore_renv "$rel"; then
+      echo "⚠️ [$rel] renv restore failed – moving on"
+      failed=1
+    fi
   elif [ -f "$TARGET/DESCRIPTION" ]; then
-    restore_pak_desc "$rel" \
-      || echo "⚠️ [$rel] pak install failed – moving on"
+    if ! restore_pak_desc "$rel"; then
+      echo "⚠️ [$rel] pak install failed – moving on"
+      failed=1
+    fi
   else
     echo "ℹ️ [$rel] No renv.lock or DESCRIPTION – skipping"
   fi
 done
 
+if (( failed )); then
+  echo "One or more folders failed. Check the messages above." >&2
+  exit 1
+fi
 echo "✅ All done across all folders!"
