@@ -65,6 +65,6 @@
       }
     }
   },
-  "image": "ghcr.io/miguelrodo/devcontainers-main:v1.16.0",
+  "image": "ghcr.io/miguelrodo/devcontainers-main@sha256:615ab3d212b00977847d3703068eb3187f97416113fc6a3a4f35df0420e939ff",
   "postStartCommand": "if grep -q '^[[:space:]]*[^#[:space:]]' repos.list; then repos clone --file repos.list && repos workspace --file repos.list; fi"
 }
