@@ -60,49 +60,26 @@ This repo supports easy setup of a multi-repository workspace on Linux, macOS or
 
 A ready-to-use devcontainer config is provided under `.devcontainer/devcontainer.json`.
 
-#### Base image
+#### Shared R and Bioconductor image
 
-* By default, the Dockerfile starts with
+The default and prebuild configurations use the same published image from `v1.19.0`.
 
-  ```dockerfile
-  FROM bioconductor/bioconductor_docker:RELEASE_3_20
-  ```
-
-  which gives you pre-built Bioconductor binaries.
-* To pick another Bioconductor release, change that `FROM` line (e.g. `RELEASE_3_19` instead of `RELEASE_3_20`).
-* To use a non-Bioconductor base (e.g. `rocker/r-verse:4.4`), update the same `FROM` line accordingly.
-
-#### Features
-
-The devcontainer includes:
-
-* **Quarto** (with TinyTeX)
-* Common Ubuntu packages for R/data science
-* **radian**, a modern R console
-* A **repos** feature to clone repos specified in `repos.list`. Important primarily for GitHub Codespaces, as it overrides default `Codespaces` Git authentication. Ensure that the environment variable `GH_TOKEN` is available as a Codespaces secret, and that it has permissions to clone the specified repositories.
-* A **config-r** feature that pre-installs packages from any `.devcontainer/renv/<dir>/renv.lock` into the global cache for faster container starts once built. Multiple `<dir>`s can be specified to install packages from multiple lockfiles.
-
-#### Automated builds
-
-A GitHub Actions workflow (`.github/workflows/devcontainer-build.yml`) will:
-
-* Build the container on each push to `main` (or via manual dispatch).
-* Push images to GitHub Container Registry (`ghcr.io`) tagged by repo and branch.
-* Generate `.devcontainer/prebuild/devcontainer.json` pointing to the latest pre-built image, so VS Code can open almost instantly.
-
-To disable automatic builds, remove or comment out the `on.push` section in that workflow file.
-
-#### Dotfiles
-
-If running within a container, then typically additional configuration is convenient.
-For example, `radian` on Linux works poorly unless the option `auto_match` is set to `false`.
-
-A convenient way to say this is up is to use the `SATVILab/dotfiles` repository.
-After opening this repository in a container, run the following command:
-
-```bash
-git clone https://github.com/SATVILab/dotfiles.git "$HOME"/dotfiles
-"$HOME"/dotfiles/install-env.sh dev
+```text
+ghcr.io/miguelrodo/devcontainers-main@sha256:615ab3d212b00977847d3703068eb3187f97416113fc6a3a4f35df0420e939ff
 ```
 
-See `https://github.dev/SATVILab/dotfiles` for more information on the dotfiles repository.
+The image includes Quarto, arf and renv-cache 1.19.1. When the container starts,
+the workspace hook reads `repos.list` and clones the listed repositories.
+Check your access to private repositories before opening the workspace.
+Restore project dependencies from the intended lockfile with
+`renv-cache-restore --restore` in the project directory.
+
+When upgrading, change both image references together and rebuild. To roll
+back, restore both previous references and use compatible runtime storage.
+See the [image guide](https://miguelrodo.github.io/devcontainers/).
+
+#### Optional dotfiles
+
+For additional shell and editor configuration, review the
+[SATVILab dotfiles](https://github.com/SATVILab/dotfiles) and follow the
+installation instructions there.
